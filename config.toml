@@ -1,0 +1,135 @@
+# forge non-secret config. Secrets live in ~/.config/forge/secrets.env (never here).
+[vault]
+path = "/mnt/c/Users/rizwa/Documents/ObsidianVault"
+forge_dir = "Forge"
+fence = "read/write only inside <path>/<forge_dir>; never touch the rest of the vault (incl. Shadow_work)"
+commit = false            # obsidian-git (remote Rizkin/obsidian-vault) commits and syncs
+
+[forge]
+location = "~/.claude/skills/forge"
+fan_out = 3               # default N, override per task e.g. "n=1"
+selftest_project = "forge-selftest"
+secrets_file = "~/.config/forge/secrets.env"
+
+[session]
+detect = "ANTHROPIC_BASE_URL host contains z.ai, or model name starts with glm => glm; else anthropic"
+detected_family = "anthropic"
+
+[reviewers.openai]
+available = true
+route = "cli"
+cli = "codex"
+key_var = "OPENAI_API_KEY"
+model = "detect"
+
+[reviewers.kimi]
+available = true
+route = "cli"
+cli = "kimi"              # oauth login via ~/.kimi-code, no env var required
+key_var = ""
+model = "kimi-code/kimi-for-coding"
+fallback = "openrouter"            # used when the kimi CLI returns 429/quota; same Moonshot family for exclusion
+fallback_model = "moonshotai/kimi-k3"
+fallback_key_var = "OPENROUTER_API_KEY"
+
+[reviewers.zai]
+available = true
+route = "api"             # direct API call; opencode deliberately not used
+key_var = "ZAI_API_TOKEN"
+model = "detect"
+
+[reviewers.anthropic]
+available = true
+route = "cli"
+cli = "claude -p"         # subscription login only; API key has no credit
+key_var = ""
+strip_env = ["ANTHROPIC_API_KEY","ANTHROPIC_AUTH_TOKEN","ANTHROPIC_BASE_URL","ANTHROPIC_MODEL","ANTHROPIC_DEFAULT_OPUS_MODEL","ANTHROPIC_DEFAULT_SONNET_MODEL","ANTHROPIC_DEFAULT_HAIKU_MODEL","ZAI_API_TOKEN"]
+# excluded from the pool while the session family is anthropic
+same_family_excluded = true
+
+[git]
+host = "github"
+cli = "gh"
+account = "Rizkin"
+
+[install_policy]
+ask_each_time = true
+
+[windows]
+user = "rizwa"
+
+[upstreams]
+pstack = "https://github.com/cursor/plugins"   # subfolder: pstack
+matt = "https://github.com/mattpocock/skills"
+gstack = "https://github.com/garrytan/gstack"
+
+# Roles route by provider, not alias, so they work from a Claude or a GLM session.
+[roles]
+main_session        = "whatever /model selects"
+judgment            = "opus"      # grilling, spec, design, gate summaries, bug review
+status_and_notes    = "haiku-5-5" # status checks, vault note writing (subagents)
+reviewer_pool       = "exclude session family AND builder family"
+
+[roles.build.tier1]               # hardest tasks
+route = "claude -p"               # Anthropic subscription login
+model = "sonnet"
+strip_env = ["ANTHROPIC_API_KEY","ANTHROPIC_AUTH_TOKEN","ANTHROPIC_BASE_URL","ANTHROPIC_MODEL","ANTHROPIC_DEFAULT_OPUS_MODEL","ANTHROPIC_DEFAULT_SONNET_MODEL","ANTHROPIC_DEFAULT_HAIKU_MODEL","ZAI_API_TOKEN"]
+
+[roles.build.tier2]
+route = "claude-code-on-zai"      # copied from the working ~/bin/claude-zai and ~/bin/glm wrappers
+base_url = "https://api.z.ai/api/anthropic"
+auth_var = "ANTHROPIC_AUTH_TOKEN" # set for that process only, from ZAI_API_TOKEN (same value as ~/.secrets/zai_key)
+config_dir = "~/.claude-zai"      # CLAUDE_CONFIG_DIR, separate from the Anthropic login
+extra_env = { API_TIMEOUT_MS = "3000000" }
+model_override_var = "GLM_MODEL"  # optional; sets ANTHROPIC_MODEL and the three DEFAULT_*_MODEL vars
+verified = true
+
+[roles.build.tier3]
+route = "first-available among verified, in order"         # per-Task override allowed
+candidates = ["opencode", "command-code", "glm"]
+verified = { opencode = true, command-code = true }     # command-code only inside bwrap (--yolo); needs --scope; see reference/tiers.md
+opencode_env = { OPENCODE_API_KEY = "<from OPENCODE_API_TOKEN>" }   # CLI expects OPENCODE_API_KEY; mapped per process
+command_code_env = { COMMAND_CODE_API_KEY = "<from CC_API_TOKEN>" } # CLI expects COMMAND_CODE_API_KEY; mapped per process
+opencode_model = "opencode-go/deepseek-v4.1-flash"                     # Go subscription; builder family = deepseek (reviewers: openai, kimi, zai). opencode/ (Zen) is never used
+opencode_run = "opencode run -m opencode-go/deepseek-v4.1-flash <prompt>"   # never opencode/; never enable Go "Use balance"
+command_code_run = "bwrap [worktree rw only, HOME tmpfs, no secrets] cmd -p <prompt> --yolo --max-turns N --no-session --skip-onboarding -m <model>"
+command_code_model = "deepseek/deepseek-v4.1-flash"
+opencode_install = "npm install -g opencode-ai  OR  curl -fsSL https://opencode.ai/install | bash"
+command_code_install = "npm i -g command-code  (binaries: command-code, cmd)"
+opencode_key_var = "OPENCODE_API_TOKEN"
+opencode_bin = "/home/rizwa/.nvm/versions/node/v22.23.3/bin/opencode"
+opencode_path_dir = "/home/rizwa/.nvm/versions/node/v22.23.3/bin"
+command_code_key_var = "CC_API_TOKEN"
+
+[autonomy]
+before_g2 = "interactive"
+after_g2 = "proceed; stop only if a call would change the approved spec, else pick a default and flag it"
+bug_fix_skips_g2_unless = ["public function/API","db schema/table","CLI flags","output/file format","config key"]
+
+[merge]
+per_ticket = true
+verifier = "independent, never the author"
+command = "gh pr merge --squash --match-head-commit <sha> --delete-branch"
+requires = ["verifier PASS","CI green"]
+
+[comments]
+policy = "near-zero (pstack). Keep only: license headers, public API docs, links explaining what code cannot, behavior forced by an external dependency. A comment explaining a surprise becomes a refactor (names, types, tests)."
+
+[ui_verification]
+tool = "playwright"               # installed on demand, ask first
+evidence = "screenshots"
+fallback = "scripted manual check, recorded as human-verified"
+
+[health]
+report_dir = "$TMPDIR"            # improve-codebase-architecture report; not the vault
+
+[providers]
+send_diffs = "all providers, every repo"
+secret_scan = "always on"
+never_send = [".env", "secrets files"]
+
+[obsidian]
+dataview_required = true          # detect only: does .obsidian/plugins/dataview exist (no other .obsidian reads)
+board = "Forge/<project>/_board.md"
+dashboard = "Forge/_dashboard.md"
+task_fields = ["type","status","stage","tier","story","epic","pr","blocked_by","updated"]
