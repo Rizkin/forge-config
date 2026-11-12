@@ -252,3 +252,11 @@ cache_read = 0.182
 source = "openrouter"
 date = "2026-11-12"
 # <<< prices
+
+[projects.forge-selftest]
+remote = "Rizkin/forge-selftest"
+repo_path = "/tmp/claude-1000/-home-rizwa/1126ca36-fa93-49e6-88d2-b696bf01be7e/scratchpad/forge-selftest"
+test_cmd = "python3 -m pytest -q"
+first_checked = "2026-11-12"
+last_full = "2026-11-12"
+baseline_failures = []
