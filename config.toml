@@ -102,6 +102,7 @@ opencode_key_var = "OPENCODE_API_TOKEN"
 opencode_bin = "/home/rizwa/.nvm/versions/node/v22.23.3/bin/opencode"
 opencode_path_dir = "/home/rizwa/.nvm/versions/node/v22.23.3/bin"
 command_code_key_var = "CC_API_TOKEN"
+command_code_bin = "/home/rizwa/.nvm/versions/node/v22.23.3/bin/cmd"
 
 [autonomy]
 before_g2 = "interactive"
